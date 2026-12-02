@@ -23,6 +23,9 @@
   .circle { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); display: none; will-change: width, height; }
   .drink { position: absolute; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; will-change: transform, opacity; }
   .drink img { height: 100%; width: auto; display: block; }
+  .glass { position: relative; height: 100%; }
+  .glass img { position: relative; z-index: 1; }
+  .shadow { position: absolute; z-index: 0; bottom: 0; aspect-ratio: 6 / 1; transform: translate(-50%, 46%); filter: blur(2.5px); pointer-events: none; opacity: 0; }
 
   /* vídeo de fundo da abertura — cobre qualquer tela (object-fit: cover) */
   #hero { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; background: #2a140c; }
@@ -178,7 +181,8 @@ const DRINKS = [
     descricao: 'Leve e frisante, com notas de frutas vermelhas e o frescor da hortelã no final.',
     historia: '[Conte aqui a história do Encanta Moça: de onde veio, o que inspirou a receita e por que ele faz parte do cardápio da Flutê.]',
     insumos: [['[Insumo 1]', '[qtd.]'], ['[Insumo 2]', '[qtd.]'], ['[Insumo 3]', '[qtd.]'], ['[Insumo 4]', '[qtd.]']],
-    img: 'assets/encanta.webp'
+    img: 'assets/encanta.webp',
+    base: [0.494, 0.855]   // centro e largura da base da taça (fração da largura da foto), para a sombra
   },
   {
     nome: 'Mojito', cat: 0,
@@ -187,7 +191,8 @@ const DRINKS = [
     descricao: 'Cítrico e herbal: hortelã fresca, limão e gás leve, num gole refrescante.',
     historia: '[Conte aqui a história do Mojito: de onde veio, o que inspirou a receita e por que ele faz parte do cardápio da Flutê.]',
     insumos: [['[Insumo 1]', '[qtd.]'], ['[Insumo 2]', '[qtd.]'], ['[Insumo 3]', '[qtd.]'], ['[Insumo 4]', '[qtd.]']],
-    img: 'assets/mojito.webp'
+    img: 'assets/mojito.webp',
+    base: [0.580, 0.565]
   },
   {
     nome: 'Cosmopolitan', cat: 1,
@@ -196,7 +201,8 @@ const DRINKS = [
     descricao: 'Agridoce e elegante, com cranberry, toque cítrico e final seco e marcante.',
     historia: '[Conte aqui a história do Cosmopolitan: de onde veio, o que inspirou a receita e por que ele faz parte do cardápio da Flutê.]',
     insumos: [['[Insumo 1]', '[qtd.]'], ['[Insumo 2]', '[qtd.]'], ['[Insumo 3]', '[qtd.]'], ['[Insumo 4]', '[qtd.]']],
-    img: 'assets/cosmo.webp'
+    img: 'assets/cosmo.webp',
+    base: [0.542, 0.624]
   }
 ];
 
@@ -211,6 +217,7 @@ const TEMPO = {
   modal: 650          // entrada do modal (de baixo para cima)
 };
 const MARCA = '#AC2B38';
+const SOMBRA = 1;   // intensidade da sombra sob a taça: 0 = sem sombra, 1 = sutil, 2 = mais marcada
 const VEU_DO_VIDEO = 'claro';   // 'escuro' = logo branca  |  'claro' = logo vermelha original
 const INTRO_GRAD = ['#FFFFFF', '#F4F2EE', '#DCD8D1'];
 
@@ -247,13 +254,23 @@ const INTRO_GRAD = ['#FFFFFF', '#F4F2EE', '#DCD8D1'];
     w.className = 'drink';
     w.style.zIndex = 3 + i * 3;
     w.style.opacity = 0;
+    const glass = document.createElement('div');
+    glass.className = 'glass';
+    const sh = document.createElement('span');
+    sh.className = 'shadow'; sh.setAttribute('aria-hidden', 'true');
+    const [bx, bw] = d.base || [0.5, 0.6];
+    const sc = hexRgb(d.cor).join(',');
+    sh.style.left = (bx * 100) + '%';
+    sh.style.width = (bw * 118) + '%';
+    sh.style.background = `radial-gradient(closest-side, rgba(${sc},${0.55 * SOMBRA}) 0%, rgba(${sc},${0.24 * SOMBRA}) 50%, rgba(${sc},0) 100%)`;
     const img = document.createElement('img');
     img.src = d.img; img.alt = d.nome; img.decoding = 'async';
-    w.appendChild(img);
+    glass.append(sh, img);
+    w.appendChild(glass);
     drinksEl.append(c, w);
     const dot = document.createElement('span');
     $('dots').appendChild(dot);
-    return { c, w, dot };
+    return { c, w, dot, sh };
   });
 
   /* ---------- geometria responsiva ---------- */
@@ -319,15 +336,18 @@ const INTRO_GRAD = ['#FFFFFF', '#F4F2EE', '#DCD8D1'];
     }
 
     // drinks + círculos
-    els.forEach(({ c, w, dot }, kk) => {
-      let y = G.enter + 40, op = 0, show = false, size = 1;
+    els.forEach(({ c, w, dot, sh }, kk) => {
+      let y = G.enter + 40, op = 0, show = false, size = 1, shOp = 0;
       if (kk === i) {
         y = (1 - rise) * G.enter; op = 1;
         size = 1 + grow * (G.maxD - 1); show = ms >= CS;
+        shOp = Math.pow(rise, 4);                  // a sombra aparece conforme a taça pousa
       } else if (kk === i - 1) {
         const out = clamp(ms / (RISE * 0.6));
         y = -easeOut(out) * G.exit; op = 1 - out;
+        shOp = 1 - clamp(out * 3);                 // e some logo que ela começa a subir
       }
+      sh.style.opacity = shOp.toFixed(3);
       w.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
       w.style.opacity = op.toFixed(3);
       c.style.display = show ? 'block' : 'none';
